@@ -1,25 +1,45 @@
 import streamlit as st
-from transformers import pipeline
+import openai
+import os
+from dotenv import load_dotenv
 
-# Load the text generation pipeline
-generator = pipeline('text-generation', model='gpt2')
+# Load environment variables from .env file
+load_dotenv()
+
+# Set the OpenAI API key
+openai.api_key = os.getenv("OPENAI_API_KEY")
 
 st.title('AI Blog Writer')
 
 # Get user input
 topic = st.text_input('Enter a blog topic:')
+identity = st.text_input('Who do you want to be? (e.g., a seasoned data scientist, a curious historian)')
 max_length = st.slider('Select max length of the blog post:', 100, 1000, 250)
 
 # Generate the blog post
 if st.button('Generate Blog Post'):
-    if topic:
+    if topic and identity:
         with st.spinner('Generating blog post...'):
-            # Generate text
-            response = generator(topic, max_length=max_length, num_return_sequences=1)
-            blog_post = response[0]['generated_text']
-            
-            # Display the generated blog post
-            st.subheader('Generated Blog Post:')
-            st.write(blog_post)
+            try:
+                # Create a more descriptive prompt
+                messages = [
+                    {"role": "system", "content": f"You are {identity}."},
+                    {"role": "user", "content": f"Write a blog post on the topic of '{topic}'."}
+                ]
+
+                # Generate text using OpenAI API
+                client = openai.OpenAI()
+                response = client.chat.completions.create(
+                    model="gpt-4",
+                    messages=messages,
+                    max_tokens=max_length
+                )
+                blog_post = response.choices[0].message.content.strip()
+                
+                # Display the generated blog post
+                st.subheader('Generated Blog Post:')
+                st.write(blog_post)
+            except Exception as e:
+                st.error(f"An error occurred: {e}")
     else:
-        st.warning('Please enter a blog topic.')
+        st.warning('Please enter a blog topic and an identity.')
